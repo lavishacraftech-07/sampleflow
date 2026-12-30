@@ -1,0 +1,93 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Session {
+  id                  String    @id
+  shop                String
+  state               String
+  isOnline            Boolean   @default(false)
+  scope               String?
+  expires             DateTime?
+  accessToken         String
+  userId              BigInt?
+  firstName           String?
+  lastName            String?
+  email               String?
+  accountOwner        Boolean   @default(false)
+  locale              String?
+  collaborator        Boolean?  @default(false)
+  emailVerified       Boolean?  @default(false)
+  refreshToken        String?
+  refreshTokenExpires DateTime?
+}
+
+model SampleRequest {
+  id              String   @id @default(cuid())
+  shop            String
+  productId       String
+  productTitle    String
+  variantTitle    String
+  quantity        Int      @default(1)
+  customerName    String
+  customerEmail   String
+  customerPhone   String?
+  shippingAddress String
+  customerMessage String?
+  status          String   @default("Pending")
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  @@index([shop])
+  @@index([shop, status])
+  @@index([shop, createdAt])
+}
+
+model ProductSampleConfig {
+  id                String   @id @default(cuid())
+  shop              String
+  productId         String
+  sampleEnabled     Boolean  @default(true)
+  maxSampleQuantity Int      @default(2)
+  updatedAt         DateTime @updatedAt
+
+  @@unique([shop, productId])
+  @@index([shop])
+}
+
+model ShopSettings {
+  id                       String   @id @default(cuid())
+  shop                     String   @unique
+  buttonText               String   @default("Request a Sample")
+  buttonBgColor            String   @default("#008060")
+  buttonTextColor          String   @default("#ffffff")
+  buttonSize               String   @default("Medium")
+  buttonAlignment          String   @default("Left")
+  popupHeading             String   @default("Request a Product Sample")
+  popupDescription         String   @default("Enter your details below and we will review your sample request shortly.")
+  popupBgColor             String   @default("#ffffff")
+  popupBorderRadius        Int      @default(12)
+  showCloseButton          Boolean  @default(true)
+  submitButtonText         String   @default("Submit Sample Request")
+  successMessage           String   @default("Thank you! Your sample request has been received.")
+  showCustomerMessage      Boolean  @default(true)
+  storeDisplayName         String   @default("SampleFlow Store")
+  defaultStatus            String   @default("Pending")
+  maxSampleQuantity        Int      @default(3)
+  sampleRequestsEnabled    Boolean  @default(true)
+  notifyNewRequest         Boolean  @default(true)
+  notifyApprovedRequest    Boolean  @default(true)
+  notifyRejectedRequest    Boolean  @default(false)
+  dateFormat               String   @default("MMM DD, YYYY")
+  currencyFormat           String   @default("USD ($)")
+  showConfirmationMessages Boolean  @default(true)
+  updatedAt                DateTime @updatedAt
+}

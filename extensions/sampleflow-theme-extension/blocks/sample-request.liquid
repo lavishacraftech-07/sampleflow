@@ -1,0 +1,212 @@
+{{ 'sampleflow.css' | asset_url | stylesheet_tag }}
+
+<div class="sf-ext-wrap" data-sf-block="{{ block.id }}">
+  <button
+    type="button"
+    class="sf-ext-trigger-btn"
+    data-sf-open
+    style="background-color: {{ block.settings.button_bg }}; color: {{ block.settings.button_text_color }}; border-radius: {{ block.settings.button_radius }}px;"
+  >
+    {{ block.settings.button_label }}
+  </button>
+
+  <div
+    class="sf-ext-modal-backdrop"
+    data-sf-modal
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="sf-modal-title-{{ block.id }}"
+  >
+    <div class="sf-ext-modal">
+      <div class="sf-ext-modal-header">
+        <h2 id="sf-modal-title-{{ block.id }}" class="sf-ext-modal-title">
+          Request a Sample
+        </h2>
+        <button
+          type="button"
+          class="sf-ext-close-btn"
+          data-sf-close
+          aria-label="Close sample request popup"
+        >
+          Close
+        </button>
+      </div>
+
+      <div class="sf-ext-product-summary">
+        <div class="sf-ext-product-thumb" aria-hidden="true">SAMPLE</div>
+        <div>
+          <p class="sf-ext-product-name">
+            {{ product.title | default: 'Organic Linen Fabric (Demo Product)' }}
+          </p>
+        </div>
+      </div>
+
+      <div class="sf-ext-success" data-sf-success role="status">
+        Thank you! Your demo sample request has been submitted. Note: this is a
+        frontend-only preview — requests are not yet saved or sent to the
+        merchant.
+      </div>
+
+      <form class="sf-ext-form" data-sf-form novalidate>
+        <div class="sf-ext-row">
+          <div class="sf-ext-field">
+            <label for="sf-variant-{{ block.id }}" class="sf-ext-label">
+              Variant / Color
+            </label>
+            <select
+              id="sf-variant-{{ block.id }}"
+              name="variant"
+              class="sf-ext-select"
+            >
+              {% if product.variants.size > 0 %}
+                {% for variant in product.variants %}
+                  <option value="{{ variant.title | escape }}">
+                    {{ variant.title }}
+                  </option>
+                {% endfor %}
+              {% else %}
+                <option value="Oatmeal">Oatmeal</option>
+                <option value="Natural White">Natural White</option>
+                <option value="Charcoal">Charcoal</option>
+              {% endif %}
+            </select>
+          </div>
+
+          <div class="sf-ext-field">
+            <label for="sf-qty-{{ block.id }}" class="sf-ext-label">
+              Sample Quantity *
+            </label>
+            <input
+              id="sf-qty-{{ block.id }}"
+              name="quantity"
+              type="number"
+              min="1"
+              max="10"
+              value="1"
+              required
+              class="sf-ext-input"
+            />
+            <span class="sf-ext-error" data-sf-error="quantity"></span>
+          </div>
+        </div>
+
+        <div class="sf-ext-row">
+          <div class="sf-ext-field">
+            <label for="sf-name-{{ block.id }}" class="sf-ext-label">
+              Customer Name *
+            </label>
+            <input
+              id="sf-name-{{ block.id }}"
+              name="customerName"
+              type="text"
+              required
+              class="sf-ext-input"
+              placeholder="Elena Rostova"
+            />
+            <span class="sf-ext-error" data-sf-error="customerName"></span>
+          </div>
+
+          <div class="sf-ext-field">
+            <label for="sf-email-{{ block.id }}" class="sf-ext-label">
+              Email Address *
+            </label>
+            <input
+              id="sf-email-{{ block.id }}"
+              name="email"
+              type="email"
+              required
+              class="sf-ext-input"
+              placeholder="elena@example.com"
+            />
+            <span class="sf-ext-error" data-sf-error="email"></span>
+          </div>
+        </div>
+
+        <div class="sf-ext-field">
+          <label for="sf-phone-{{ block.id }}" class="sf-ext-label">
+            Phone Number (Optional)
+          </label>
+          <input
+            id="sf-phone-{{ block.id }}"
+            name="phone"
+            type="tel"
+            class="sf-ext-input"
+            placeholder="+1 (555) 234-5678"
+          />
+        </div>
+
+        <div class="sf-ext-field">
+          <label for="sf-address-{{ block.id }}" class="sf-ext-label">
+            Shipping Address *
+          </label>
+          <textarea
+            id="sf-address-{{ block.id }}"
+            name="address"
+            rows="2"
+            required
+            class="sf-ext-textarea"
+            placeholder="123 Market St, Suite 400, San Francisco, CA 94105"
+          ></textarea>
+          <span class="sf-ext-error" data-sf-error="address"></span>
+        </div>
+
+        <div class="sf-ext-field">
+          <label for="sf-message-{{ block.id }}" class="sf-ext-label">
+            Additional Message (Optional)
+          </label>
+          <textarea
+            id="sf-message-{{ block.id }}"
+            name="message"
+            rows="2"
+            class="sf-ext-textarea"
+            placeholder="Any project notes or color preferences..."
+          ></textarea>
+        </div>
+
+        <button type="submit" class="sf-ext-submit-btn">
+          Submit Sample Request
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script src="{{ 'sampleflow.js' | asset_url }}" defer></script>
+
+{% schema %}
+{
+  "name": "SampleFlow Request Button",
+  "target": "section",
+  "templates": ["product"],
+  "settings": [
+    {
+      "type": "text",
+      "id": "button_label",
+      "label": "Button text",
+      "default": "Request a Sample"
+    },
+    {
+      "type": "color",
+      "id": "button_bg",
+      "label": "Button background color",
+      "default": "#008060"
+    },
+    {
+      "type": "color",
+      "id": "button_text_color",
+      "label": "Button text color",
+      "default": "#ffffff"
+    },
+    {
+      "type": "range",
+      "id": "button_radius",
+      "label": "Button border radius",
+      "min": 0,
+      "max": 24,
+      "step": 2,
+      "unit": "px",
+      "default": 8
+    }
+  ]
+}
+{% endschema %}

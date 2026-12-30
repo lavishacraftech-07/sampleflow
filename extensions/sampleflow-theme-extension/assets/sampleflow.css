@@ -1,0 +1,206 @@
+.sf-ext-wrap {
+  margin: 12px 0;
+  font-family: inherit;
+}
+
+.sf-ext-trigger-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 360px;
+  padding: 12px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.4;
+  border: 1px solid transparent;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.sf-ext-trigger-btn:hover {
+  opacity: 0.92;
+}
+
+.sf-ext-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(17, 24, 39, 0.55);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 99999;
+}
+
+.sf-ext-modal-backdrop.is-open {
+  display: flex;
+}
+
+.sf-ext-modal {
+  width: 100%;
+  max-width: 520px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background-color: #ffffff;
+  color: #1f2937;
+  border-radius: 12px;
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
+  padding: 24px;
+  box-sizing: border-box;
+}
+
+.sf-ext-modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.sf-ext-modal-title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.sf-ext-close-btn {
+  background: transparent;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+  padding: 4px 10px;
+  font-size: 13px;
+  color: #374151;
+  cursor: pointer;
+}
+
+.sf-ext-product-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+  background-color: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  margin-bottom: 16px;
+}
+
+.sf-ext-product-thumb {
+  width: 48px;
+  height: 48px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, #e8e4dc 0%, #d9cfc1 100%);
+  border: 1px solid #d1d5db;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 600;
+  color: #4b5563;
+  flex-shrink: 0;
+}
+
+.sf-ext-product-name {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.sf-ext-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sf-ext-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.sf-ext-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sf-ext-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: #374151;
+}
+
+.sf-ext-input,
+.sf-ext-select,
+.sf-ext-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 9px 11px;
+  font-size: 13px;
+  font-family: inherit;
+  color: #111827;
+  background-color: #ffffff;
+  border: 1px solid #d1d5db;
+  border-radius: 6px;
+}
+
+.sf-ext-input:focus,
+.sf-ext-select:focus,
+.sf-ext-textarea:focus {
+  outline: none;
+  border-color: #008060;
+  box-shadow: 0 0 0 2px rgba(0, 128, 96, 0.15);
+}
+
+.sf-ext-error {
+  font-size: 12px;
+  color: #b91c1c;
+  min-height: 16px;
+}
+
+.sf-ext-submit-btn {
+  width: 100%;
+  padding: 11px 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #ffffff;
+  background-color: #008060;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  margin-top: 4px;
+}
+
+.sf-ext-success {
+  display: none;
+  padding: 14px 16px;
+  border-radius: 8px;
+  background-color: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  color: #065f46;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.sf-ext-success.is-visible {
+  display: block;
+}
+
+@media (max-width: 600px) {
+  .sf-ext-row {
+    grid-template-columns: 1fr;
+  }
+
+  .sf-ext-trigger-btn {
+    max-width: 100%;
+  }
+}
+
+.sf-ext-trigger-btn:focus-visible,
+.sf-ext-close-btn:focus-visible,
+.sf-ext-submit-btn:focus-visible {
+  outline: 2px solid #008060;
+  outline-offset: 2px;
+}

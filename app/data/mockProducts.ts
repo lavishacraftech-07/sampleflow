@@ -1,0 +1,133 @@
+export interface MockProduct {
+  id: string;
+  name: string;
+  type: string;
+  price: string;
+  variants: string[];
+  sampleEnabled: boolean;
+  maxSampleQuantity: number;
+  swatchColor: string;
+}
+
+export const INITIAL_PRODUCTS: MockProduct[] = [
+  {
+    id: "PRD-201",
+    name: "Cotton Fabric",
+    type: "Textiles",
+    price: "$24.00 / yd",
+    variants: ["Natural White", "Warm Ivory", "Slate Blue", "Sage Green"],
+    sampleEnabled: true,
+    maxSampleQuantity: 3,
+    swatchColor: "#e8e4dc",
+  },
+  {
+    id: "PRD-202",
+    name: "Linen Fabric",
+    type: "Textiles",
+    price: "$36.00 / yd",
+    variants: ["Oatmeal", "Flax", "Charcoal", "Terracotta"],
+    sampleEnabled: true,
+    maxSampleQuantity: 2,
+    swatchColor: "#d9cfc1",
+  },
+  {
+    id: "PRD-203",
+    name: "Silk Fabric",
+    type: "Textiles",
+    price: "$68.00 / yd",
+    variants: ["Champagne", "Pearl", "Midnight Navy"],
+    sampleEnabled: true,
+    maxSampleQuantity: 2,
+    swatchColor: "#f3ead8",
+  },
+  {
+    id: "PRD-204",
+    name: "Velvet Fabric",
+    type: "Textiles",
+    price: "$52.00 / yd",
+    variants: ["Emerald", "Burgundy", "Mustard", "Ink Black"],
+    sampleEnabled: true,
+    maxSampleQuantity: 2,
+    swatchColor: "#1f5c4b",
+  },
+  {
+    id: "PRD-205",
+    name: "Ceramic Tile",
+    type: "Surfaces",
+    price: "$12.50 / sq ft",
+    variants: ["Gloss White", "Matte Sand", "Seafoam"],
+    sampleEnabled: true,
+    maxSampleQuantity: 2,
+    swatchColor: "#d7e3e0",
+  },
+  {
+    id: "PRD-206",
+    name: "Marble Tile",
+    type: "Surfaces",
+    price: "$29.00 / sq ft",
+    variants: ["Carrara White", "Calacatta Gold", "Nero Marquina"],
+    sampleEnabled: false,
+    maxSampleQuantity: 1,
+    swatchColor: "#e5e7eb",
+  },
+  {
+    id: "PRD-207",
+    name: "Wallpaper",
+    type: "Wallcoverings",
+    price: "$85.00 / roll",
+    variants: ["Botanical Olive", "Linen Texture", "Geometric Sand"],
+    sampleEnabled: true,
+    maxSampleQuantity: 3,
+    swatchColor: "#cfd8cc",
+  },
+  {
+    id: "PRD-208",
+    name: "Wooden Flooring",
+    type: "Flooring",
+    price: "$14.80 / sq ft",
+    variants: ["European White Oak", "Smoked Walnut", "Natural Ash"],
+    sampleEnabled: true,
+    maxSampleQuantity: 2,
+    swatchColor: "#b8956a",
+  },
+  {
+    id: "PRD-209",
+    name: "Merino Wool Felt",
+    type: "Textiles",
+    price: "$44.00 / yd",
+    variants: ["Heather Grey", "Ochre", "Forest Green"],
+    sampleEnabled: true,
+    maxSampleQuantity: 2,
+    swatchColor: "#9ca3af",
+  },
+  {
+    id: "PRD-210",
+    name: "Terrazzo Slab",
+    type: "Surfaces",
+    price: "$34.00 / sq ft",
+    variants: ["Speckled Cream", "Charcoal Chip"],
+    sampleEnabled: false,
+    maxSampleQuantity: 1,
+    swatchColor: "#d1d5db",
+  },
+  {
+    id: "PRD-211",
+    name: "Brushed Brass Hardware",
+    type: "Hardware",
+    price: "$18.00 / unit",
+    variants: ["Satin Brass", "Aged Bronze", "Matte Black"],
+    sampleEnabled: false,
+    maxSampleQuantity: 1,
+    swatchColor: "#c5a059",
+  },
+  {
+    id: "PRD-212",
+    name: "Jute Rug Weave",
+    type: "Flooring",
+    price: "$22.00 / sq ft",
+    variants: ["Natural Braided", "Bleached Sand"],
+    sampleEnabled: false,
+    maxSampleQuantity: 2,
+    swatchColor: "#c8b08e",
+  },
+];
