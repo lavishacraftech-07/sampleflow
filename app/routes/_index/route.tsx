@@ -83,7 +83,7 @@ export default function Index() {
 
             <div className={styles.workflowCard} aria-label="SampleFlow workflow preview">
               <div className={styles.workflowHeader}>
-                <span>SampleFlow — Live Request Queue</span>
+                <span>SampleFlow — Request Queue Preview</span>
                 <span className={styles.workflowStatus}>Shopify Embedded</span>
               </div>
               <div className={styles.workflowList}>
