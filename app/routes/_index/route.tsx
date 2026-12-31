@@ -218,9 +218,10 @@ export default function Index() {
               </ul>
             </div>
             <div className={`${styles.card} ${styles.cardFeatured}`}>
+              <span className={styles.badge}>Recommended</span>
               <h3 className={styles.cardTitle}>Pro</h3>
               <div className={styles.price}>
-                $19 <span>/ month</span>
+                $49 <span>/ month</span>
               </div>
               <ul className={styles.planList}>
                 <li>Up to 500 sample requests / month</li>
@@ -231,7 +232,7 @@ export default function Index() {
             <div className={styles.card}>
               <h3 className={styles.cardTitle}>Business</h3>
               <div className={styles.price}>
-                $49 <span>/ month</span>
+                $99 <span>/ month</span>
               </div>
               <ul className={styles.planList}>
                 <li>Unlimited sample requests</li>
