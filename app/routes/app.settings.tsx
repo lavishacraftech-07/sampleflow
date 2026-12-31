@@ -1,13 +1,15 @@
-import { useState } from "react";
-import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
+import { useEffect, useState } from "react";
+import {
+  useFetcher,
+  useLoaderData,
+  type ActionFunctionArgs,
+  type HeadersFunction,
+  type LoaderFunctionArgs,
+} from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
+import db from "../db.server";
 import { SampleFlowShell } from "../components/SampleFlowShell";
-
-export const loader = async ({ request }: LoaderFunctionArgs) => {
-  await authenticate.admin(request);
-  return null;
-};
 
 type DefaultRequestStatus = "Pending" | "Approved" | "Rejected";
 type DateFormatOption = "MMM DD, YYYY" | "DD/MM/YYYY" | "YYYY-MM-DD";
@@ -27,7 +29,7 @@ interface AppSettingsState {
 }
 
 const DEFAULT_APP_SETTINGS: AppSettingsState = {
-  storeDisplayName: "SampleFlow Demo Store",
+  storeDisplayName: "SampleFlow Store",
   defaultStatus: "Pending",
   maxSampleQuantity: 3,
   sampleRequestsEnabled: true,
@@ -39,10 +41,88 @@ const DEFAULT_APP_SETTINGS: AppSettingsState = {
   showConfirmationMessages: true,
 };
 
+export const loader = async ({ request }: LoaderFunctionArgs) => {
+  const { session } = await authenticate.admin(request);
+  const existing = await db.shopSettings.findUnique({
+    where: { shop: session.shop },
+  });
+
+  if (!existing) {
+    return { settings: DEFAULT_APP_SETTINGS };
+  }
+
+  return {
+    settings: {
+      storeDisplayName: existing.storeDisplayName,
+      defaultStatus: existing.defaultStatus as DefaultRequestStatus,
+      maxSampleQuantity: existing.maxSampleQuantity,
+      sampleRequestsEnabled: existing.sampleRequestsEnabled,
+      notifyNewRequest: existing.notifyNewRequest,
+      notifyApprovedRequest: existing.notifyApprovedRequest,
+      notifyRejectedRequest: existing.notifyRejectedRequest,
+      dateFormat: existing.dateFormat as DateFormatOption,
+      currencyFormat: existing.currencyFormat as CurrencyFormatOption,
+      showConfirmationMessages: existing.showConfirmationMessages,
+    },
+  };
+};
+
+export const action = async ({ request }: ActionFunctionArgs) => {
+  const { session } = await authenticate.admin(request);
+  const shop = session.shop;
+  const formData = await request.formData();
+
+  const data: AppSettingsState = {
+    storeDisplayName: String(
+      formData.get("storeDisplayName") ?? DEFAULT_APP_SETTINGS.storeDisplayName,
+    ),
+    defaultStatus: String(
+      formData.get("defaultStatus") ?? DEFAULT_APP_SETTINGS.defaultStatus,
+    ) as DefaultRequestStatus,
+    maxSampleQuantity: Math.max(
+      1,
+      Math.min(20, Number(formData.get("maxSampleQuantity") ?? 3) || 1),
+    ),
+    sampleRequestsEnabled: formData.get("sampleRequestsEnabled") === "true",
+    notifyNewRequest: formData.get("notifyNewRequest") === "true",
+    notifyApprovedRequest: formData.get("notifyApprovedRequest") === "true",
+    notifyRejectedRequest: formData.get("notifyRejectedRequest") === "true",
+    dateFormat: String(
+      formData.get("dateFormat") ?? DEFAULT_APP_SETTINGS.dateFormat,
+    ) as DateFormatOption,
+    currencyFormat: String(
+      formData.get("currencyFormat") ?? DEFAULT_APP_SETTINGS.currencyFormat,
+    ) as CurrencyFormatOption,
+    showConfirmationMessages:
+      formData.get("showConfirmationMessages") === "true",
+  };
+
+  await db.shopSettings.upsert({
+    where: { shop },
+    create: { shop, ...data },
+    update: data,
+  });
+
+  return { ok: true };
+};
+
 export default function SettingsPage() {
-  const [settings, setSettings] =
-    useState<AppSettingsState>(DEFAULT_APP_SETTINGS);
+  const { settings: loadedSettings } = useLoaderData<typeof loader>();
+  const fetcher = useFetcher<typeof action>();
+  const [settings, setSettings] = useState<AppSettingsState>(loadedSettings);
   const [savedNotice, setSavedNotice] = useState(false);
+
+  const isSaving = fetcher.state !== "idle";
+
+  useEffect(() => {
+    setSettings(loadedSettings);
+  }, [loadedSettings]);
+
+  useEffect(() => {
+    if (fetcher.state === "idle" && fetcher.data?.ok) {
+      setSavedNotice(true);
+    }
+  }, [fetcher.state, fetcher.data]);
 
   const updateField = <K extends keyof AppSettingsState>(
     key: K,
@@ -52,13 +132,31 @@ export default function SettingsPage() {
     setSettings((prev) => ({ ...prev, [key]: value }));
   };
 
+  const persistSettings = (next: AppSettingsState) => {
+    fetcher.submit(
+      {
+        storeDisplayName: next.storeDisplayName,
+        defaultStatus: next.defaultStatus,
+        maxSampleQuantity: String(next.maxSampleQuantity),
+        sampleRequestsEnabled: String(next.sampleRequestsEnabled),
+        notifyNewRequest: String(next.notifyNewRequest),
+        notifyApprovedRequest: String(next.notifyApprovedRequest),
+        notifyRejectedRequest: String(next.notifyRejectedRequest),
+        dateFormat: next.dateFormat,
+        currencyFormat: next.currencyFormat,
+        showConfirmationMessages: String(next.showConfirmationMessages),
+      },
+      { method: "POST" },
+    );
+  };
+
   const handleSave = () => {
-    setSavedNotice(true);
+    persistSettings(settings);
   };
 
   const handleReset = () => {
     setSettings(DEFAULT_APP_SETTINGS);
-    setSavedNotice(false);
+    persistSettings(DEFAULT_APP_SETTINGS);
   };
 
   return (
@@ -75,6 +173,7 @@ export default function SettingsPage() {
           <button
             type="button"
             className="sf-btn-secondary"
+            disabled={isSaving}
             onClick={handleReset}
           >
             Reset to Default
@@ -82,26 +181,21 @@ export default function SettingsPage() {
           <button
             type="button"
             className="sf-btn-primary"
+            disabled={isSaving}
             onClick={handleSave}
           >
-            Save Settings
+            {isSaving ? "Saving..." : "Save Settings"}
           </button>
         </div>
       </div>
 
-      <div className="sf-demo-banner">
-        Temporary demo state: these settings are stored in React state for
-        this session only and are not saved to a database.
-      </div>
-
       {savedNotice && (
         <div className="sf-save-banner" role="status">
-          Demo settings updated for this session.
+          Settings saved to database.
         </div>
       )}
 
       <div className="sf-custom-stack">
-        {/* General Settings */}
         <section className="sf-card" aria-label="General settings">
           <div className="sf-card-header">
             <h2 className="sf-card-title">General Settings</h2>
@@ -189,17 +283,11 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        {/* Notification Settings */}
         <section className="sf-card" aria-label="Notification settings">
           <div className="sf-card-header">
             <h2 className="sf-card-title">Notification Settings</h2>
           </div>
           <div className="sf-section-body">
-            <div className="sf-demo-banner" style={{ marginBottom: 0 }}>
-              Demo mode: notification toggles are for preview only and emails
-              are not actually sent.
-            </div>
-
             <div className="sf-detail-row">
               <span className="sf-field-label">
                 New Sample Request Notifications
@@ -265,7 +353,6 @@ export default function SettingsPage() {
           </div>
         </section>
 
-        {/* Display Settings */}
         <section className="sf-card" aria-label="Display settings">
           <div className="sf-card-header">
             <h2 className="sf-card-title">Display Settings</h2>

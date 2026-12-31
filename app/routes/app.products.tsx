@@ -1,30 +1,155 @@
 import { useMemo, useState } from "react";
-import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
+import {
+  useFetcher,
+  useLoaderData,
+  type ActionFunctionArgs,
+  type HeadersFunction,
+  type LoaderFunctionArgs,
+} from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
+import db from "../db.server";
 import { SampleFlowShell } from "../components/SampleFlowShell";
-import { INITIAL_PRODUCTS, type MockProduct } from "../data/mockProducts";
+
+interface StoreProduct {
+  id: string;
+  title: string;
+  productType: string;
+  price: string;
+  variants: string[];
+  imageUrl: string | null;
+  sampleEnabled: boolean;
+  maxSampleQuantity: number;
+}
+
+interface GraphQLProductsResponse {
+  data?: {
+    products?: {
+      edges: Array<{
+        node: {
+          id: string;
+          title: string;
+          productType: string;
+          featuredImage?: { url: string } | null;
+          variants: {
+            edges: Array<{
+              node: {
+                id: string;
+                title: string;
+                price: string;
+              };
+            }>;
+          };
+        };
+      }>;
+    };
+  };
+}
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  await authenticate.admin(request);
-  return null;
+  const { admin, session } = await authenticate.admin(request);
+  const shop = session.shop;
+
+  const [graphqlRes, configs] = await Promise.all([
+    admin.graphql(`#graphql
+      query SampleFlowProducts {
+        products(first: 50) {
+          edges {
+            node {
+              id
+              title
+              productType
+              featuredImage {
+                url
+              }
+              variants(first: 20) {
+                edges {
+                  node {
+                    id
+                    title
+                    price
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    `),
+    db.productSampleConfig.findMany({ where: { shop } }),
+  ]);
+
+  const json = (await graphqlRes.json()) as GraphQLProductsResponse;
+  const configMap = new Map(configs.map((c) => [c.productId, c]));
+
+  const products: StoreProduct[] = (json.data?.products?.edges ?? []).map(
+    ({ node }) => {
+      const numericId = node.id.split("/").pop() || node.id;
+      const cfg = configMap.get(numericId) ?? configMap.get(node.id);
+      const firstVariant = node.variants.edges[0]?.node;
+      return {
+        id: numericId,
+        title: node.title,
+        productType: node.productType || "General",
+        price: firstVariant?.price ? `$${firstVariant.price}` : "—",
+        variants: node.variants.edges.map((v) => v.node.title),
+        imageUrl: node.featuredImage?.url ?? null,
+        sampleEnabled: cfg ? cfg.sampleEnabled : true,
+        maxSampleQuantity: cfg ? cfg.maxSampleQuantity : 2,
+      };
+    },
+  );
+
+  return { products };
+};
+
+export const action = async ({ request }: ActionFunctionArgs) => {
+  const { session } = await authenticate.admin(request);
+  const shop = session.shop;
+
+  const formData = await request.formData();
+  const productId = String(formData.get("productId") ?? "").trim();
+  const sampleEnabled = formData.get("sampleEnabled") === "true";
+  const maxSampleQuantity = Math.max(
+    1,
+    Math.min(20, Number(formData.get("maxSampleQuantity") ?? 2) || 2),
+  );
+
+  if (!productId) {
+    return { ok: false, error: "Product ID is required." };
+  }
+
+  await db.productSampleConfig.upsert({
+    where: { shop_productId: { shop, productId } },
+    create: {
+      shop,
+      productId,
+      sampleEnabled,
+      maxSampleQuantity,
+    },
+    update: {
+      sampleEnabled,
+      maxSampleQuantity,
+    },
+  });
+
+  return { ok: true, productId };
 };
 
 type ProductFilter = "All" | "Enabled" | "Disabled";
 
-const INITIAL_ENABLED_COUNT = INITIAL_PRODUCTS.filter(
-  (p) => p.sampleEnabled,
-).length;
-
 export default function ProductsPage() {
-  const [products, setProducts] = useState<MockProduct[]>(INITIAL_PRODUCTS);
+  const { products } = useLoaderData<typeof loader>();
+  const fetcher = useFetcher<typeof action>();
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState<ProductFilter>("All");
   const [selectedProductId, setSelectedProductId] = useState<string | null>(
     null,
   );
   const [draftEnabled, setDraftEnabled] = useState(true);
-  const [draftMaxQty, setDraftMaxQty] = useState(1);
+  const [draftMaxQty, setDraftMaxQty] = useState(2);
+
+  const isSaving = fetcher.state !== "idle";
 
   const selectedProduct = useMemo(
     () => products.find((p) => p.id === selectedProductId) ?? null,
@@ -32,12 +157,12 @@ export default function ProductsPage() {
   );
 
   const summary = useMemo(() => {
-    const currentEnabled = products.filter((p) => p.sampleEnabled).length;
-    const delta = currentEnabled - INITIAL_ENABLED_COUNT;
+    const total = products.length;
+    const enabled = products.filter((p) => p.sampleEnabled).length;
     return {
-      total: 24,
-      enabled: 16 + delta,
-      disabled: 8 - delta,
+      total,
+      enabled,
+      disabled: total - enabled,
     };
   }, [products]);
 
@@ -49,20 +174,23 @@ export default function ProductsPage() {
         (filter === "Enabled" && product.sampleEnabled) ||
         (filter === "Disabled" && !product.sampleEnabled);
       const matchesSearch =
-        q === "" || product.name.toLowerCase().includes(q);
+        q === "" || product.title.toLowerCase().includes(q);
       return matchesFilter && matchesSearch;
     });
   }, [products, searchQuery, filter]);
 
-  const handleToggleProduct = (id: string) => {
-    setProducts((prev) =>
-      prev.map((p) =>
-        p.id === id ? { ...p, sampleEnabled: !p.sampleEnabled } : p,
-      ),
+  const handleToggleProduct = (product: StoreProduct) => {
+    fetcher.submit(
+      {
+        productId: product.id,
+        sampleEnabled: String(!product.sampleEnabled),
+        maxSampleQuantity: String(product.maxSampleQuantity),
+      },
+      { method: "POST" },
     );
   };
 
-  const openProductDrawer = (product: MockProduct) => {
+  const openProductDrawer = (product: StoreProduct) => {
     setSelectedProductId(product.id);
     setDraftEnabled(product.sampleEnabled);
     setDraftMaxQty(product.maxSampleQuantity);
@@ -71,16 +199,13 @@ export default function ProductsPage() {
   const handleSaveDrawer = () => {
     if (!selectedProduct) return;
     const safeQty = Math.max(1, Math.min(20, Number(draftMaxQty) || 1));
-    setProducts((prev) =>
-      prev.map((p) =>
-        p.id === selectedProduct.id
-          ? {
-              ...p,
-              sampleEnabled: draftEnabled,
-              maxSampleQuantity: safeQty,
-            }
-          : p,
-      ),
+    fetcher.submit(
+      {
+        productId: selectedProduct.id,
+        sampleEnabled: String(draftEnabled),
+        maxSampleQuantity: String(safeQty),
+      },
+      { method: "POST" },
     );
     setSelectedProductId(null);
   };
@@ -152,18 +277,22 @@ export default function ProductsPage() {
           <div className="sf-empty-state">
             <h2 className="sf-empty-title">No products found</h2>
             <p className="sf-empty-text">
-              Try adjusting your product search or filter.
+              {products.length === 0
+                ? "Add products to your Shopify store to configure sample requests."
+                : "Try adjusting your product search or filter."}
             </p>
-            <button
-              type="button"
-              className="sf-btn-secondary"
-              onClick={() => {
-                setSearchQuery("");
-                setFilter("All");
-              }}
-            >
-              Reset filters
-            </button>
+            {(searchQuery !== "" || filter !== "All") && (
+              <button
+                type="button"
+                className="sf-btn-secondary"
+                onClick={() => {
+                  setSearchQuery("");
+                  setFilter("All");
+                }}
+              >
+                Reset filters
+              </button>
+            )}
           </div>
         ) : (
           <div className="sf-table-wrap">
@@ -183,17 +312,28 @@ export default function ProductsPage() {
                   <tr key={product.id}>
                     <td>
                       <div className="sf-product-cell">
-                        <span
-                          className="sf-product-thumb"
-                          style={{ backgroundColor: product.swatchColor }}
-                          aria-hidden="true"
-                        >
-                          {product.name.slice(0, 2).toUpperCase()}
+                        {product.imageUrl ? (
+                          <img
+                            src={product.imageUrl}
+                            alt=""
+                            className="sf-product-thumb"
+                            style={{ objectFit: "cover" }}
+                          />
+                        ) : (
+                          <span
+                            className="sf-product-thumb"
+                            style={{ backgroundColor: "#e8e4dc" }}
+                            aria-hidden="true"
+                          >
+                            {product.title.slice(0, 2).toUpperCase()}
+                          </span>
+                        )}
+                        <span className="sf-customer-name">
+                          {product.title}
                         </span>
-                        <span className="sf-customer-name">{product.name}</span>
                       </div>
                     </td>
-                    <td>{product.type}</td>
+                    <td>{product.productType}</td>
                     <td>{product.price}</td>
                     <td>{product.variants.length} variants</td>
                     <td>
@@ -202,11 +342,12 @@ export default function ProductsPage() {
                           type="button"
                           role="switch"
                           aria-checked={product.sampleEnabled}
-                          aria-label={`Toggle sample requests for ${product.name}`}
+                          aria-label={`Toggle sample requests for ${product.title}`}
+                          disabled={isSaving}
                           className={`sf-toggle-btn${
                             product.sampleEnabled ? " is-on" : ""
                           }`}
-                          onClick={() => handleToggleProduct(product.id)}
+                          onClick={() => handleToggleProduct(product)}
                         >
                           <span className="sf-toggle-knob" />
                         </button>
@@ -249,7 +390,7 @@ export default function ProductsPage() {
           <div className="sf-drawer" onClick={(e) => e.stopPropagation()}>
             <div className="sf-drawer-header">
               <h2 id="sf-product-drawer-title" className="sf-drawer-title">
-                {selectedProduct.name}
+                {selectedProduct.title}
               </h2>
               <button
                 type="button"
@@ -270,7 +411,7 @@ export default function ProductsPage() {
                 <div className="sf-detail-row">
                   <span className="sf-detail-label">Product Type</span>
                   <span className="sf-detail-value">
-                    {selectedProduct.type}
+                    {selectedProduct.productType}
                   </span>
                 </div>
                 <div className="sf-detail-row">
@@ -343,9 +484,10 @@ export default function ProductsPage() {
                 <button
                   type="button"
                   className="sf-btn-action sf-btn-approve"
+                  disabled={isSaving}
                   onClick={handleSaveDrawer}
                 >
-                  Save
+                  {isSaving ? "Saving..." : "Save"}
                 </button>
               </div>
             </div>

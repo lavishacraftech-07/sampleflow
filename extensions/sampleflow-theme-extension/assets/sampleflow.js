@@ -15,6 +15,55 @@
 
     if (!openBtn || !modal || !form || !successBox) return;
 
+    var productIdInput = form.querySelector('input[name="productId"]');
+    var productId = productIdInput ? String(productIdInput.value || "").trim() : "";
+
+    if (productId) {
+      fetch("/apps/sampleflow/config?productId=" + encodeURIComponent(productId))
+        .then(function (res) {
+          return res.ok ? res.json() : null;
+        })
+        .then(function (cfg) {
+          if (!cfg) return;
+          if (cfg.enabled === false) {
+            root.style.display = "none";
+            return;
+          }
+          var qtyInput = form.querySelector('input[name="quantity"]');
+          if (qtyInput && cfg.maxQuantity) {
+            qtyInput.max = String(cfg.maxQuantity);
+          }
+          var s = cfg.settings;
+          if (!s) return;
+          if (s.buttonText) openBtn.textContent = s.buttonText;
+          if (s.buttonBgColor) openBtn.style.backgroundColor = s.buttonBgColor;
+          if (s.buttonTextColor) openBtn.style.color = s.buttonTextColor;
+          if (s.submitButtonText && submitBtn) {
+            submitBtn.textContent = s.submitButtonText;
+          }
+          if (s.successMessage) successBox.textContent = s.successMessage;
+          var modalTitle = modal.querySelector(".sf-ext-modal-title");
+          if (modalTitle && s.popupHeading) {
+            modalTitle.textContent = s.popupHeading;
+          }
+          var modalBox = modal.querySelector(".sf-ext-modal");
+          if (modalBox && s.popupBgColor) {
+            modalBox.style.backgroundColor = s.popupBgColor;
+          }
+          if (modalBox && typeof s.popupBorderRadius === "number") {
+            modalBox.style.borderRadius = s.popupBorderRadius + "px";
+          }
+          if (closeBtn && s.showCloseButton === false) {
+            closeBtn.style.display = "none";
+          }
+          var msgField = form.querySelector('textarea[name="message"]');
+          if (msgField && msgField.parentElement && s.showCustomerMessage === false) {
+            msgField.parentElement.style.display = "none";
+          }
+        })
+        .catch(function () {});
+    }
+
     function clearErrors() {
       var errors = form.querySelectorAll("[data-sf-error]");
       errors.forEach(function (el) {

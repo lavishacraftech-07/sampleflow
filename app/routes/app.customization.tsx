@@ -1,13 +1,15 @@
-import { useState, type FormEvent } from "react";
-import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
+import { useEffect, useState, type FormEvent } from "react";
+import {
+  useFetcher,
+  useLoaderData,
+  type ActionFunctionArgs,
+  type HeadersFunction,
+  type LoaderFunctionArgs,
+} from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
+import db from "../db.server";
 import { SampleFlowShell } from "../components/SampleFlowShell";
-
-export const loader = async ({ request }: LoaderFunctionArgs) => {
-  await authenticate.admin(request);
-  return null;
-};
 
 type ButtonSize = "Small" | "Medium" | "Large";
 type ButtonAlignment = "Left" | "Center" | "Right";
@@ -41,9 +43,88 @@ const DEFAULT_SETTINGS: CustomizationSettings = {
   popupBorderRadius: 12,
   showCloseButton: true,
   submitButtonText: "Submit Sample Request",
-  successMessage:
-    "Thank you! Your sample request has been received (demo preview).",
+  successMessage: "Thank you! Your sample request has been received.",
   showCustomerMessage: true,
+};
+
+export const loader = async ({ request }: LoaderFunctionArgs) => {
+  const { session } = await authenticate.admin(request);
+  const existing = await db.shopSettings.findUnique({
+    where: { shop: session.shop },
+  });
+
+  if (!existing) {
+    return { settings: DEFAULT_SETTINGS };
+  }
+
+  return {
+    settings: {
+      buttonText: existing.buttonText,
+      buttonBgColor: existing.buttonBgColor,
+      buttonTextColor: existing.buttonTextColor,
+      buttonSize: existing.buttonSize as ButtonSize,
+      buttonAlignment: existing.buttonAlignment as ButtonAlignment,
+      popupHeading: existing.popupHeading,
+      popupDescription: existing.popupDescription,
+      popupBgColor: existing.popupBgColor,
+      popupBorderRadius: existing.popupBorderRadius,
+      showCloseButton: existing.showCloseButton,
+      submitButtonText: existing.submitButtonText,
+      successMessage: existing.successMessage,
+      showCustomerMessage: existing.showCustomerMessage,
+    },
+  };
+};
+
+export const action = async ({ request }: ActionFunctionArgs) => {
+  const { session } = await authenticate.admin(request);
+  const shop = session.shop;
+  const formData = await request.formData();
+
+  const data: CustomizationSettings = {
+    buttonText: String(formData.get("buttonText") ?? DEFAULT_SETTINGS.buttonText),
+    buttonBgColor: String(
+      formData.get("buttonBgColor") ?? DEFAULT_SETTINGS.buttonBgColor,
+    ),
+    buttonTextColor: String(
+      formData.get("buttonTextColor") ?? DEFAULT_SETTINGS.buttonTextColor,
+    ),
+    buttonSize: String(
+      formData.get("buttonSize") ?? DEFAULT_SETTINGS.buttonSize,
+    ) as ButtonSize,
+    buttonAlignment: String(
+      formData.get("buttonAlignment") ?? DEFAULT_SETTINGS.buttonAlignment,
+    ) as ButtonAlignment,
+    popupHeading: String(
+      formData.get("popupHeading") ?? DEFAULT_SETTINGS.popupHeading,
+    ),
+    popupDescription: String(
+      formData.get("popupDescription") ?? DEFAULT_SETTINGS.popupDescription,
+    ),
+    popupBgColor: String(
+      formData.get("popupBgColor") ?? DEFAULT_SETTINGS.popupBgColor,
+    ),
+    popupBorderRadius: Math.max(
+      0,
+      Math.min(28, Number(formData.get("popupBorderRadius") ?? 12) || 0),
+    ),
+    showCloseButton: formData.get("showCloseButton") === "true",
+    submitButtonText: String(
+      formData.get("submitButtonText") ?? DEFAULT_SETTINGS.submitButtonText,
+    ),
+    successMessage: String(
+      formData.get("successMessage") ?? DEFAULT_SETTINGS.successMessage,
+    ),
+    showCustomerMessage: formData.get("showCustomerMessage") === "true",
+  };
+
+  await db.shopSettings.upsert({
+    where: { shop },
+    create: { shop, ...data },
+    update: data,
+  });
+
+  return { ok: true };
 };
 
 function getButtonPadding(size: ButtonSize): string {
@@ -80,11 +161,25 @@ function getJustifyContent(alignment: ButtonAlignment): string {
 }
 
 export default function CustomizationPage() {
+  const { settings: loadedSettings } = useLoaderData<typeof loader>();
+  const fetcher = useFetcher<typeof action>();
   const [settings, setSettings] =
-    useState<CustomizationSettings>(DEFAULT_SETTINGS);
+    useState<CustomizationSettings>(loadedSettings);
   const [savedNotice, setSavedNotice] = useState(false);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [previewSubmitted, setPreviewSubmitted] = useState(false);
+
+  const isSaving = fetcher.state !== "idle";
+
+  useEffect(() => {
+    setSettings(loadedSettings);
+  }, [loadedSettings]);
+
+  useEffect(() => {
+    if (fetcher.state === "idle" && fetcher.data?.ok) {
+      setSavedNotice(true);
+    }
+  }, [fetcher.state, fetcher.data]);
 
   const updateField = <K extends keyof CustomizationSettings>(
     key: K,
@@ -94,14 +189,35 @@ export default function CustomizationPage() {
     setSettings((prev) => ({ ...prev, [key]: value }));
   };
 
+  const persistSettings = (next: CustomizationSettings) => {
+    fetcher.submit(
+      {
+        buttonText: next.buttonText,
+        buttonBgColor: next.buttonBgColor,
+        buttonTextColor: next.buttonTextColor,
+        buttonSize: next.buttonSize,
+        buttonAlignment: next.buttonAlignment,
+        popupHeading: next.popupHeading,
+        popupDescription: next.popupDescription,
+        popupBgColor: next.popupBgColor,
+        popupBorderRadius: String(next.popupBorderRadius),
+        showCloseButton: String(next.showCloseButton),
+        submitButtonText: next.submitButtonText,
+        successMessage: next.successMessage,
+        showCustomerMessage: String(next.showCustomerMessage),
+      },
+      { method: "POST" },
+    );
+  };
+
   const handleSave = () => {
-    setSavedNotice(true);
+    persistSettings(settings);
   };
 
   const handleReset = () => {
     setSettings(DEFAULT_SETTINGS);
-    setSavedNotice(false);
     setPreviewSubmitted(false);
+    persistSettings(DEFAULT_SETTINGS);
   };
 
   const handlePreviewSubmit = (e: FormEvent) => {
@@ -124,6 +240,7 @@ export default function CustomizationPage() {
           <button
             type="button"
             className="sf-btn-secondary"
+            disabled={isSaving}
             onClick={handleReset}
           >
             Reset to Default
@@ -131,27 +248,22 @@ export default function CustomizationPage() {
           <button
             type="button"
             className="sf-btn-primary"
+            disabled={isSaving}
             onClick={handleSave}
           >
-            Save Changes
+            {isSaving ? "Saving..." : "Save Changes"}
           </button>
         </div>
       </div>
 
-      <div className="sf-demo-banner">
-        Temporary demo state: changes update the live preview in this session
-        only and are not persisted to Shopify yet.
-      </div>
-
       {savedNotice && (
         <div className="sf-save-banner" role="status">
-          Demo settings updated for this session.
+          Customization settings saved to database.
         </div>
       )}
 
       <div className="sf-custom-grid">
         <div className="sf-custom-stack">
-          {/* Button Customization */}
           <section className="sf-card" aria-label="Button customization">
             <div className="sf-card-header">
               <h2 className="sf-card-title">Button Customization</h2>
@@ -267,7 +379,6 @@ export default function CustomizationPage() {
             </div>
           </section>
 
-          {/* Popup Customization */}
           <section className="sf-card" aria-label="Popup customization">
             <div className="sf-card-header">
               <h2 className="sf-card-title">Popup Customization</h2>
@@ -368,7 +479,6 @@ export default function CustomizationPage() {
             </div>
           </section>
 
-          {/* Form Customization */}
           <section className="sf-card" aria-label="Form customization">
             <div className="sf-card-header">
               <h2 className="sf-card-title">Form Customization</h2>
@@ -429,7 +539,6 @@ export default function CustomizationPage() {
           </section>
         </div>
 
-        {/* Storefront Live Preview */}
         <aside className="sf-preview-sticky" aria-label="Storefront live preview">
           <div className="sf-card">
             <div className="sf-card-header">
@@ -485,7 +594,6 @@ export default function CustomizationPage() {
         </aside>
       </div>
 
-      {/* Live Preview Popup */}
       {isPreviewOpen && (
         <div
           className="sf-preview-modal-backdrop"
