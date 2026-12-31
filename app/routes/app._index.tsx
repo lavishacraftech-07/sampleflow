@@ -1,19 +1,62 @@
-import { Link, type HeadersFunction, type LoaderFunctionArgs } from "react-router";
+import {
+  Link,
+  useLoaderData,
+  type HeadersFunction,
+  type LoaderFunctionArgs,
+} from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
+import db from "../db.server";
 import { SampleFlowShell } from "../components/SampleFlowShell";
 import { StatusBadge } from "../components/StatusBadge";
-import {
-  DASHBOARD_KPIS,
-  RECENT_SAMPLE_REQUESTS,
-} from "../data/mockSampleRequests";
+import type { SampleRequestStatus } from "../data/mockSampleRequests";
+
+function formatDate(date: Date): string {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(date);
+}
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  await authenticate.admin(request);
-  return null;
+  const { session } = await authenticate.admin(request);
+  const shop = session.shop;
+
+  const [total, pending, approved, rejected, recentRows] = await Promise.all([
+    db.sampleRequest.count({ where: { shop } }),
+    db.sampleRequest.count({ where: { shop, status: "Pending" } }),
+    db.sampleRequest.count({ where: { shop, status: "Approved" } }),
+    db.sampleRequest.count({ where: { shop, status: "Rejected" } }),
+    db.sampleRequest.findMany({
+      where: { shop },
+      orderBy: { createdAt: "desc" },
+      take: 6,
+    }),
+  ]);
+
+  return {
+    kpis: [
+      { label: "Total Requests", value: total, tone: "neutral" as const },
+      { label: "Pending Requests", value: pending, tone: "warning" as const },
+      { label: "Approved Requests", value: approved, tone: "success" as const },
+      { label: "Rejected Requests", value: rejected, tone: "critical" as const },
+    ],
+    recentRequests: recentRows.map((row) => ({
+      id: row.id,
+      customerName: row.customerName,
+      email: row.customerEmail,
+      product: row.productTitle,
+      sampleQuantity: row.quantity,
+      requestDate: formatDate(row.createdAt),
+      status: row.status as SampleRequestStatus,
+    })),
+  };
 };
 
 export default function Index() {
+  const { kpis, recentRequests } = useLoaderData<typeof loader>();
+
   return (
     <SampleFlowShell activeSection="dashboard">
       <header className="sf-header">
@@ -24,7 +67,7 @@ export default function Index() {
       </header>
 
       <section className="sf-kpi-grid" aria-label="Sample request metrics">
-        {DASHBOARD_KPIS.map((kpi) => (
+        {kpis.map((kpi) => (
           <div key={kpi.label} className="sf-kpi-card">
             <div className="sf-kpi-label">{kpi.label}</div>
             <div
@@ -50,34 +93,44 @@ export default function Index() {
           </Link>
         </div>
 
-        <div className="sf-table-wrap">
-          <table className="sf-table">
-            <thead>
-              <tr>
-                <th>Customer Name</th>
-                <th>Email</th>
-                <th>Product</th>
-                <th>Sample Quantity</th>
-                <th>Request Date</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {RECENT_SAMPLE_REQUESTS.map((req) => (
-                <tr key={req.id}>
-                  <td className="sf-customer-name">{req.customerName}</td>
-                  <td className="sf-email">{req.email}</td>
-                  <td>{req.product}</td>
-                  <td>{req.sampleQuantity}</td>
-                  <td>{req.requestDate}</td>
-                  <td>
-                    <StatusBadge status={req.status} />
-                  </td>
+        {recentRequests.length === 0 ? (
+          <div className="sf-empty-state">
+            <h3 className="sf-empty-title">No sample requests yet</h3>
+            <p className="sf-empty-text">
+              When customers request product samples from your storefront, they
+              will appear here.
+            </p>
+          </div>
+        ) : (
+          <div className="sf-table-wrap">
+            <table className="sf-table">
+              <thead>
+                <tr>
+                  <th>Customer Name</th>
+                  <th>Email</th>
+                  <th>Product</th>
+                  <th>Sample Quantity</th>
+                  <th>Request Date</th>
+                  <th>Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {recentRequests.map((req) => (
+                  <tr key={req.id}>
+                    <td className="sf-customer-name">{req.customerName}</td>
+                    <td className="sf-email">{req.email}</td>
+                    <td>{req.product}</td>
+                    <td>{req.sampleQuantity}</td>
+                    <td>{req.requestDate}</td>
+                    <td>
+                      <StatusBadge status={req.status} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
     </SampleFlowShell>
   );

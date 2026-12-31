@@ -9,7 +9,9 @@
     var modal = root.querySelector("[data-sf-modal]");
     var closeBtn = root.querySelector("[data-sf-close]");
     var form = root.querySelector("[data-sf-form]");
+    var submitBtn = root.querySelector("[data-sf-submit]");
     var successBox = root.querySelector("[data-sf-success]");
+    var isSubmitting = false;
 
     if (!openBtn || !modal || !form || !successBox) return;
 
@@ -25,9 +27,20 @@
       if (el) el.textContent = message;
     }
 
+    function setSubmitting(next) {
+      isSubmitting = next;
+      if (submitBtn) {
+        submitBtn.disabled = next;
+        submitBtn.textContent = next
+          ? "Submitting..."
+          : "Submit Sample Request";
+      }
+    }
+
     function openModal() {
       form.reset();
       clearErrors();
+      setSubmitting(false);
       successBox.classList.remove("is-visible");
       form.style.display = "flex";
       modal.classList.add("is-open");
@@ -57,12 +70,18 @@
 
     form.addEventListener("submit", function (event) {
       event.preventDefault();
+      if (isSubmitting) return;
       clearErrors();
 
       var formData = new FormData(form);
+      var productId = String(formData.get("productId") || "").trim();
+      var productTitle = String(formData.get("productTitle") || "").trim();
+      var variant = String(formData.get("variant") || "Default").trim();
       var name = String(formData.get("customerName") || "").trim();
       var email = String(formData.get("email") || "").trim();
+      var phone = String(formData.get("phone") || "").trim();
       var address = String(formData.get("address") || "").trim();
+      var message = String(formData.get("message") || "").trim();
       var qty = Number(formData.get("quantity") || 0);
 
       var isValid = true;
@@ -92,8 +111,53 @@
 
       if (!isValid) return;
 
-      form.style.display = "none";
-      successBox.classList.add("is-visible");
+      setSubmitting(true);
+
+      fetch("/apps/sampleflow/request", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          productId: productId,
+          productTitle: productTitle,
+          variant: variant,
+          quantity: qty,
+          customerName: name,
+          email: email,
+          phone: phone,
+          address: address,
+          message: message,
+        }),
+      })
+        .then(function (res) {
+          return res
+            .json()
+            .catch(function () {
+              return {};
+            })
+            .then(function (data) {
+              if (!res.ok) {
+                throw new Error(
+                  data.error || "Unable to submit your sample request.",
+                );
+              }
+              return data;
+            });
+        })
+        .then(function () {
+          form.style.display = "none";
+          successBox.classList.add("is-visible");
+        })
+        .catch(function (err) {
+          setError(
+            "form",
+            err && err.message
+              ? err.message
+              : "Something went wrong. Please try again.",
+          );
+        })
+        .finally(function () {
+          setSubmitting(false);
+        });
     });
   }
 

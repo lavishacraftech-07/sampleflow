@@ -42,12 +42,20 @@
       </div>
 
       <div class="sf-ext-success" data-sf-success role="status">
-        Thank you! Your demo sample request has been submitted. Note: this is a
-        frontend-only preview — requests are not yet saved or sent to the
-        merchant.
+        Thank you! Your sample request has been submitted.
       </div>
 
       <form class="sf-ext-form" data-sf-form novalidate>
+        <input
+          type="hidden"
+          name="productId"
+          value="{{ product.id | default: 'demo-product' }}"
+        />
+        <input
+          type="hidden"
+          name="productTitle"
+          value="{{ product.title | default: 'Organic Linen Fabric (Demo Product)' | escape }}"
+        />
         <div class="sf-ext-row">
           <div class="sf-ext-field">
             <label for="sf-variant-{{ block.id }}" class="sf-ext-label">
@@ -163,7 +171,9 @@
           ></textarea>
         </div>
 
-        <button type="submit" class="sf-ext-submit-btn">
+        <span class="sf-ext-error" data-sf-error="form" role="alert"></span>
+
+        <button type="submit" class="sf-ext-submit-btn" data-sf-submit>
           Submit Sample Request
         </button>
       </form>

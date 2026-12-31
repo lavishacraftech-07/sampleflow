@@ -1,18 +1,84 @@
 import { useMemo, useState } from "react";
-import type { HeadersFunction, LoaderFunctionArgs } from "react-router";
+import {
+  useFetcher,
+  useLoaderData,
+  type ActionFunctionArgs,
+  type HeadersFunction,
+  type LoaderFunctionArgs,
+} from "react-router";
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
+import db from "../db.server";
 import { SampleFlowShell } from "../components/SampleFlowShell";
 import { StatusBadge } from "../components/StatusBadge";
-import {
-  INITIAL_SAMPLE_REQUESTS,
-  type SampleRequest,
-  type SampleRequestStatus,
-} from "../data/mockSampleRequests";
+import type { SampleRequestStatus } from "../data/mockSampleRequests";
+
+const ALLOWED_STATUSES: SampleRequestStatus[] = [
+  "Pending",
+  "Approved",
+  "Rejected",
+  "Shipped",
+  "Completed",
+];
+
+function formatDate(date: Date): string {
+  return new Intl.DateTimeFormat("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  }).format(date);
+}
 
 export const loader = async ({ request }: LoaderFunctionArgs) => {
-  await authenticate.admin(request);
-  return null;
+  const { session } = await authenticate.admin(request);
+  const shop = session.shop;
+
+  const rows = await db.sampleRequest.findMany({
+    where: { shop },
+    orderBy: { createdAt: "desc" },
+  });
+
+  return {
+    requests: rows.map((row) => ({
+      id: row.id,
+      customerName: row.customerName,
+      email: row.customerEmail,
+      product: row.productTitle,
+      variant: row.variantTitle,
+      sampleQuantity: row.quantity,
+      requestDate: formatDate(row.createdAt),
+      status: row.status as SampleRequestStatus,
+      customerMessage: row.customerMessage || "No message provided.",
+      shippingAddress: row.shippingAddress,
+      customerPhone: row.customerPhone,
+    })),
+  };
+};
+
+export const action = async ({ request }: ActionFunctionArgs) => {
+  const { session } = await authenticate.admin(request);
+  const shop = session.shop;
+
+  const formData = await request.formData();
+  const id = String(formData.get("id") ?? "").trim();
+  const nextStatus = String(
+    formData.get("status") ?? "",
+  ).trim() as SampleRequestStatus;
+
+  if (!id || !ALLOWED_STATUSES.includes(nextStatus)) {
+    return { ok: false, error: "Invalid request ID or status." };
+  }
+
+  const updated = await db.sampleRequest.updateMany({
+    where: { id, shop },
+    data: { status: nextStatus },
+  });
+
+  if (updated.count === 0) {
+    return { ok: false, error: "Sample request not found for this store." };
+  }
+
+  return { ok: true, id, status: nextStatus };
 };
 
 type StatusFilter = "All" | "Pending" | "Approved" | "Rejected";
@@ -25,14 +91,15 @@ const STATUS_FILTERS: StatusFilter[] = [
 ];
 
 export default function SampleRequestsPage() {
-  const [requests, setRequests] = useState<SampleRequest[]>(
-    INITIAL_SAMPLE_REQUESTS,
-  );
+  const { requests } = useLoaderData<typeof loader>();
+  const fetcher = useFetcher<typeof action>();
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("All");
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(
     null,
   );
+
+  const isUpdating = fetcher.state !== "idle";
 
   const selectedRequest = useMemo(
     () => requests.find((r) => r.id === selectedRequestId) ?? null,
@@ -67,11 +134,7 @@ export default function SampleRequestsPage() {
   }, [requests, searchQuery, statusFilter]);
 
   const handleStatusChange = (id: string, nextStatus: SampleRequestStatus) => {
-    setRequests((prev) =>
-      prev.map((req) =>
-        req.id === id ? { ...req, status: nextStatus } : req,
-      ),
-    );
+    fetcher.submit({ id, status: nextStatus }, { method: "POST" });
   };
 
   return (
@@ -95,6 +158,16 @@ export default function SampleRequestsPage() {
           </div>
         ))}
       </section>
+
+      {fetcher.data && !fetcher.data.ok && fetcher.data.error && (
+        <div
+          className="sf-demo-banner"
+          role="alert"
+          style={{ borderLeftColor: "#b42318", color: "#b42318" }}
+        >
+          {fetcher.data.error}
+        </div>
+      )}
 
       <section className="sf-card" aria-label="All sample requests">
         <div className="sf-controls">
@@ -133,18 +206,22 @@ export default function SampleRequestsPage() {
           <div className="sf-empty-state">
             <h2 className="sf-empty-title">No sample requests found</h2>
             <p className="sf-empty-text">
-              Try adjusting your search query or status filter.
+              {requests.length === 0
+                ? "Customer sample requests submitted from your storefront will appear here."
+                : "Try adjusting your search query or status filter."}
             </p>
-            <button
-              type="button"
-              className="sf-btn-secondary"
-              onClick={() => {
-                setSearchQuery("");
-                setStatusFilter("All");
-              }}
-            >
-              Reset filters
-            </button>
+            {(searchQuery !== "" || statusFilter !== "All") && (
+              <button
+                type="button"
+                className="sf-btn-secondary"
+                onClick={() => {
+                  setSearchQuery("");
+                  setStatusFilter("All");
+                }}
+              >
+                Reset filters
+              </button>
+            )}
           </div>
         ) : (
           <div className="sf-table-wrap">
@@ -165,7 +242,7 @@ export default function SampleRequestsPage() {
               <tbody>
                 {filteredRequests.map((req) => (
                   <tr key={req.id}>
-                    <td>{req.id}</td>
+                    <td>{req.id.slice(0, 8)}</td>
                     <td className="sf-customer-name">{req.customerName}</td>
                     <td className="sf-email">{req.email}</td>
                     <td>{req.product}</td>
@@ -203,7 +280,7 @@ export default function SampleRequestsPage() {
           <div className="sf-drawer" onClick={(e) => e.stopPropagation()}>
             <div className="sf-drawer-header">
               <h2 id="sf-drawer-title" className="sf-drawer-title">
-                Request {selectedRequest.id}
+                Request {selectedRequest.id.slice(0, 8)}
               </h2>
               <button
                 type="button"
@@ -245,6 +322,20 @@ export default function SampleRequestsPage() {
                     {selectedRequest.email}
                   </span>
                 </div>
+                {selectedRequest.customerPhone && (
+                  <div className="sf-detail-row">
+                    <span className="sf-detail-label">Phone</span>
+                    <span className="sf-detail-value">
+                      {selectedRequest.customerPhone}
+                    </span>
+                  </div>
+                )}
+                <div className="sf-detail-row">
+                  <span className="sf-detail-label">Shipping Address</span>
+                  <span className="sf-detail-value">
+                    {selectedRequest.shippingAddress}
+                  </span>
+                </div>
               </div>
 
               <div className="sf-detail-section">
@@ -282,17 +373,21 @@ export default function SampleRequestsPage() {
                 <button
                   type="button"
                   className="sf-btn-action sf-btn-approve"
-                  disabled={selectedRequest.status === "Approved"}
+                  disabled={
+                    isUpdating || selectedRequest.status === "Approved"
+                  }
                   onClick={() =>
                     handleStatusChange(selectedRequest.id, "Approved")
                   }
                 >
-                  Approve
+                  {isUpdating ? "Updating..." : "Approve"}
                 </button>
                 <button
                   type="button"
                   className="sf-btn-action sf-btn-reject"
-                  disabled={selectedRequest.status === "Rejected"}
+                  disabled={
+                    isUpdating || selectedRequest.status === "Rejected"
+                  }
                   onClick={() =>
                     handleStatusChange(selectedRequest.id, "Rejected")
                   }
@@ -302,7 +397,9 @@ export default function SampleRequestsPage() {
                 <button
                   type="button"
                   className="sf-btn-action"
-                  disabled={selectedRequest.status === "Shipped"}
+                  disabled={
+                    isUpdating || selectedRequest.status === "Shipped"
+                  }
                   onClick={() =>
                     handleStatusChange(selectedRequest.id, "Shipped")
                   }
@@ -312,7 +409,9 @@ export default function SampleRequestsPage() {
                 <button
                   type="button"
                   className="sf-btn-action"
-                  disabled={selectedRequest.status === "Completed"}
+                  disabled={
+                    isUpdating || selectedRequest.status === "Completed"
+                  }
                   onClick={() =>
                     handleStatusChange(selectedRequest.id, "Completed")
                   }
