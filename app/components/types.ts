@@ -3,4 +3,5 @@ export type SidebarSectionId =
   | "sample-requests"
   | "products"
   | "customization"
+  | "pricing"
   | "settings";

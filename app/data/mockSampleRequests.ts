@@ -185,5 +185,6 @@ export const SIDEBAR_ITEMS = [
   { id: "sample-requests", label: "Sample Requests", href: "/app/requests" },
   { id: "products", label: "Products", href: "/app/products" },
   { id: "customization", label: "Customization", href: "/app/customization" },
+  { id: "pricing", label: "Pricing", href: "/app/pricing" },
   { id: "settings", label: "Settings", href: "/app/settings" },
 ] as const;
