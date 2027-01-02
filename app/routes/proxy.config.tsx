@@ -41,13 +41,16 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
   const globallyEnabled = shopSettings
     ? shopSettings.sampleRequestsEnabled
     : true;
-  const productEnabled = productConfig ? productConfig.sampleEnabled : true;
+  const productEnabled = productConfig ? productConfig.sampleEnabled : false;
   const maxQuantity =
     productConfig?.maxSampleQuantity ?? shopSettings?.maxSampleQuantity ?? 3;
 
   return jsonResponse({
     enabled: globallyEnabled && productEnabled,
     maxQuantity,
+    samplePrice: productConfig?.samplePrice ?? 0,
+    shippingFee: productConfig?.shippingFee ?? 0,
+    availableSampleStock: productConfig?.availableSampleStock ?? 0,
     settings: shopSettings
       ? {
           buttonText: shopSettings.buttonText,

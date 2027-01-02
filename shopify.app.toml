@@ -2,7 +2,7 @@
 
 client_id = "4a9cd6d2344411687dc120a8532e9d65"
 name = "SampleFlow"
-application_url = "https://example.com"
+application_url = "https://sample-flow-three.vercel.app"
 embedded = true
 
 [access_scopes]
@@ -33,7 +33,7 @@ api_version = "2027-01"
   uri = "/webhooks/shop/redact"
 
 [auth]
-redirect_urls = [ "https://example.com/api/auth" ]
+redirect_urls = [ "https://sample-flow-three.vercel.app/auth/callback" ]
 
 [app_proxy]
 url = "/proxy"
@@ -41,5 +41,4 @@ subpath = "sampleflow"
 prefix = "apps"
 
 [build]
-include_config_on_deploy = true
 automatically_update_urls_on_dev = true

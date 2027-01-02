@@ -9,6 +9,7 @@ import {
 import { boundary } from "@shopify/shopify-app-react-router/server";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
+import { sendSampleNotificationEmail } from "../utils/email.server";
 import { SampleFlowShell } from "../components/SampleFlowShell";
 import { StatusBadge } from "../components/StatusBadge";
 import type { SampleRequestStatus } from "../data/mockSampleRequests";
@@ -76,6 +77,32 @@ export const action = async ({ request }: ActionFunctionArgs) => {
 
   if (updated.count === 0) {
     return { ok: false, error: "Sample request not found for this store." };
+  }
+
+  if (nextStatus === "Approved" || nextStatus === "Rejected") {
+    const [reqRecord, shopSettings] = await Promise.all([
+      db.sampleRequest.findFirst({
+        where: { id, shop },
+        select: {
+          customerEmail: true,
+          customerName: true,
+          productTitle: true,
+        },
+      }),
+      db.shopSettings.findUnique({ where: { shop } }),
+    ]);
+
+    const shouldNotify =
+      (nextStatus === "Approved" && shopSettings?.notifyApprovedRequest) ||
+      (nextStatus === "Rejected" && shopSettings?.notifyRejectedRequest);
+
+    if (shouldNotify && reqRecord) {
+      await sendSampleNotificationEmail({
+        to: reqRecord.customerEmail,
+        subject: `Sample Request ${nextStatus}: ${reqRecord.productTitle}`,
+        text: `Hi ${reqRecord.customerName}, your sample request for ${reqRecord.productTitle} has been ${nextStatus.toLowerCase()}.`,
+      });
+    }
   }
 
   return { ok: true, id, status: nextStatus };

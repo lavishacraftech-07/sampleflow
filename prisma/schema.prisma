@@ -52,12 +52,16 @@ model SampleRequest {
 }
 
 model ProductSampleConfig {
-  id                String   @id @default(cuid())
-  shop              String
-  productId         String
-  sampleEnabled     Boolean  @default(true)
-  maxSampleQuantity Int      @default(2)
-  updatedAt         DateTime @updatedAt
+  id                   String   @id @default(cuid())
+  shop                 String
+  productId            String
+  sampleEnabled        Boolean  @default(false)
+  maxSampleQuantity    Int      @default(2)
+  samplePrice          Float    @default(0)
+  shippingFee          Float    @default(0)
+  availableSampleStock Int      @default(10)
+  customerRequestLimit Int      @default(1)
+  updatedAt            DateTime @updatedAt
 
   @@unique([shop, productId])
   @@index([shop])

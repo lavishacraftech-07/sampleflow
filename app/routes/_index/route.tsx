@@ -212,7 +212,7 @@ export default function Index() {
                 $0 <span>/ month</span>
               </div>
               <ul className={styles.planList}>
-                <li>Up to 25 sample requests / month</li>
+                <li>Up to 20 sample requests / month</li>
                 <li>Storefront Request a Sample block</li>
                 <li>Basic status management</li>
               </ul>

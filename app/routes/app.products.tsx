@@ -20,6 +20,10 @@ interface StoreProduct {
   imageUrl: string | null;
   sampleEnabled: boolean;
   maxSampleQuantity: number;
+  samplePrice: number;
+  shippingFee: number;
+  availableSampleStock: number;
+  customerRequestLimit: number;
 }
 
 interface GraphQLProductsResponse {
@@ -94,8 +98,12 @@ export const loader = async ({ request }: LoaderFunctionArgs) => {
         price: firstVariant?.price ? `$${firstVariant.price}` : "—",
         variants: node.variants.edges.map((v) => v.node.title),
         imageUrl: node.featuredImage?.url ?? null,
-        sampleEnabled: cfg ? cfg.sampleEnabled : true,
+        sampleEnabled: cfg ? cfg.sampleEnabled : false,
         maxSampleQuantity: cfg ? cfg.maxSampleQuantity : 2,
+        samplePrice: cfg ? cfg.samplePrice : 0,
+        shippingFee: cfg ? cfg.shippingFee : 0,
+        availableSampleStock: cfg ? cfg.availableSampleStock : 10,
+        customerRequestLimit: cfg ? cfg.customerRequestLimit : 1,
       };
     },
   );
@@ -114,6 +122,16 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     1,
     Math.min(20, Number(formData.get("maxSampleQuantity") ?? 2) || 2),
   );
+  const samplePrice = Math.max(0, Number(formData.get("samplePrice") ?? 0) || 0);
+  const shippingFee = Math.max(0, Number(formData.get("shippingFee") ?? 0) || 0);
+  const availableSampleStock = Math.max(
+    0,
+    Math.floor(Number(formData.get("availableSampleStock") ?? 10) || 0),
+  );
+  const customerRequestLimit = Math.max(
+    1,
+    Math.min(20, Math.floor(Number(formData.get("customerRequestLimit") ?? 1) || 1)),
+  );
 
   if (!productId) {
     return { ok: false, error: "Product ID is required." };
@@ -126,10 +144,18 @@ export const action = async ({ request }: ActionFunctionArgs) => {
       productId,
       sampleEnabled,
       maxSampleQuantity,
+      samplePrice,
+      shippingFee,
+      availableSampleStock,
+      customerRequestLimit,
     },
     update: {
       sampleEnabled,
       maxSampleQuantity,
+      samplePrice,
+      shippingFee,
+      availableSampleStock,
+      customerRequestLimit,
     },
   });
 
@@ -146,8 +172,12 @@ export default function ProductsPage() {
   const [selectedProductId, setSelectedProductId] = useState<string | null>(
     null,
   );
-  const [draftEnabled, setDraftEnabled] = useState(true);
+  const [draftEnabled, setDraftEnabled] = useState(false);
   const [draftMaxQty, setDraftMaxQty] = useState(2);
+  const [draftSamplePrice, setDraftSamplePrice] = useState(0);
+  const [draftShippingFee, setDraftShippingFee] = useState(0);
+  const [draftStock, setDraftStock] = useState(10);
+  const [draftCustomerLimit, setDraftCustomerLimit] = useState(1);
 
   const isSaving = fetcher.state !== "idle";
 
@@ -185,6 +215,10 @@ export default function ProductsPage() {
         productId: product.id,
         sampleEnabled: String(!product.sampleEnabled),
         maxSampleQuantity: String(product.maxSampleQuantity),
+        samplePrice: String(product.samplePrice),
+        shippingFee: String(product.shippingFee),
+        availableSampleStock: String(product.availableSampleStock),
+        customerRequestLimit: String(product.customerRequestLimit),
       },
       { method: "POST" },
     );
@@ -194,6 +228,10 @@ export default function ProductsPage() {
     setSelectedProductId(product.id);
     setDraftEnabled(product.sampleEnabled);
     setDraftMaxQty(product.maxSampleQuantity);
+    setDraftSamplePrice(product.samplePrice);
+    setDraftShippingFee(product.shippingFee);
+    setDraftStock(product.availableSampleStock);
+    setDraftCustomerLimit(product.customerRequestLimit);
   };
 
   const handleSaveDrawer = () => {
@@ -204,6 +242,12 @@ export default function ProductsPage() {
         productId: selectedProduct.id,
         sampleEnabled: String(draftEnabled),
         maxSampleQuantity: String(safeQty),
+        samplePrice: String(Math.max(0, Number(draftSamplePrice) || 0)),
+        shippingFee: String(Math.max(0, Number(draftShippingFee) || 0)),
+        availableSampleStock: String(Math.max(0, Math.floor(Number(draftStock) || 0))),
+        customerRequestLimit: String(
+          Math.max(1, Math.min(20, Math.floor(Number(draftCustomerLimit) || 1))),
+        ),
       },
       { method: "POST" },
     );
@@ -300,9 +344,9 @@ export default function ProductsPage() {
               <thead>
                 <tr>
                   <th>Product</th>
-                  <th>Product Type</th>
+                  <th>Category</th>
                   <th>Price</th>
-                  <th>Variants</th>
+                  <th>Sample Stock</th>
                   <th>Sample Request Status</th>
                   <th>Action</th>
                 </tr>
@@ -335,7 +379,7 @@ export default function ProductsPage() {
                     </td>
                     <td>{product.productType}</td>
                     <td>{product.price}</td>
-                    <td>{product.variants.length} variants</td>
+                    <td>{product.availableSampleStock}</td>
                     <td>
                       <div className="sf-status-toggle-wrap">
                         <button
@@ -409,13 +453,13 @@ export default function ProductsPage() {
                   <span className="sf-detail-value">{selectedProduct.id}</span>
                 </div>
                 <div className="sf-detail-row">
-                  <span className="sf-detail-label">Product Type</span>
+                  <span className="sf-detail-label">Category</span>
                   <span className="sf-detail-value">
                     {selectedProduct.productType}
                   </span>
                 </div>
                 <div className="sf-detail-row">
-                  <span className="sf-detail-label">Price</span>
+                  <span className="sf-detail-label">Retail Price</span>
                   <span className="sf-detail-value">
                     {selectedProduct.price}
                   </span>
@@ -436,7 +480,9 @@ export default function ProductsPage() {
               </div>
 
               <div className="sf-detail-section">
-                <h3 className="sf-detail-heading">Sample Request Settings</h3>
+                <h3 className="sf-detail-heading">
+                  Sample &amp; Merchant Protection
+                </h3>
                 <div className="sf-detail-row">
                   <span className="sf-detail-label">
                     Allow Sample Requests
@@ -457,7 +503,7 @@ export default function ProductsPage() {
                     htmlFor="sf-max-sample-qty"
                     className="sf-field-label"
                   >
-                    Maximum Sample Quantity
+                    Maximum Sample Quantity per Request
                   </label>
                   <input
                     id="sf-max-sample-qty"
@@ -467,6 +513,74 @@ export default function ProductsPage() {
                     className="sf-number-input"
                     value={draftMaxQty}
                     onChange={(e) => setDraftMaxQty(Number(e.target.value))}
+                  />
+                </div>
+
+                <div className="sf-field">
+                  <label htmlFor="sf-sample-price" className="sf-field-label">
+                    Sample Price ($0 = Free)
+                  </label>
+                  <input
+                    id="sf-sample-price"
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    className="sf-number-input"
+                    value={draftSamplePrice}
+                    onChange={(e) =>
+                      setDraftSamplePrice(Number(e.target.value))
+                    }
+                  />
+                </div>
+
+                <div className="sf-field">
+                  <label htmlFor="sf-shipping-fee" className="sf-field-label">
+                    Shipping Fee ($)
+                  </label>
+                  <input
+                    id="sf-shipping-fee"
+                    type="number"
+                    min={0}
+                    step="0.01"
+                    className="sf-number-input"
+                    value={draftShippingFee}
+                    onChange={(e) =>
+                      setDraftShippingFee(Number(e.target.value))
+                    }
+                  />
+                </div>
+
+                <div className="sf-field">
+                  <label htmlFor="sf-sample-stock" className="sf-field-label">
+                    Available Sample Stock
+                  </label>
+                  <input
+                    id="sf-sample-stock"
+                    type="number"
+                    min={0}
+                    className="sf-number-input"
+                    value={draftStock}
+                    onChange={(e) => setDraftStock(Number(e.target.value))}
+                  />
+                </div>
+
+                <div className="sf-field">
+                  <label
+                    htmlFor="sf-customer-limit"
+                    className="sf-field-label"
+                  >
+                    Max Requests per Customer
+                  </label>
+                  <input
+                    id="sf-customer-limit"
+                    type="number"
+                    min={1}
+                    max={20}
+                    className="sf-number-input"
+                    value={draftCustomerLimit}
+                    onChange={(e) =>
+                      setDraftCustomerLimit(Number(e.target.value))
+                    }
                   />
                 </div>
               </div>

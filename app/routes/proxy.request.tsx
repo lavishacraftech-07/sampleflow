@@ -1,6 +1,8 @@
 import type { ActionFunctionArgs } from "react-router";
 import { authenticate } from "../shopify.server";
 import db from "../db.server";
+import { getShopPlan } from "../utils/billing.server";
+import { sendSampleNotificationEmail } from "../utils/email.server";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -104,10 +106,74 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     );
   }
 
-  if (productConfig && !productConfig.sampleEnabled) {
+  if (!productConfig || !productConfig.sampleEnabled) {
     return jsonResponse(
       { error: "Sample requests are disabled for this product." },
       403,
+    );
+  }
+
+  if (productConfig.availableSampleStock < quantity) {
+    return jsonResponse(
+      { error: "Insufficient sample stock available for this product." },
+      400,
+    );
+  }
+
+  const monthStart = new Date();
+  monthStart.setUTCDate(1);
+  monthStart.setUTCHours(0, 0, 0, 0);
+
+  const [monthlyCount, duplicatePending, plan] = await Promise.all([
+    db.sampleRequest.count({
+      where: { shop, createdAt: { gte: monthStart } },
+    }),
+    db.sampleRequest.findFirst({
+      where: {
+        shop,
+        productId,
+        variantTitle,
+        customerEmail,
+        status: "Pending",
+      },
+      select: { id: true },
+    }),
+    getShopPlan(shop),
+  ]);
+
+  if (duplicatePending) {
+    return jsonResponse(
+      {
+        error:
+          "You already have a pending sample request for this product variant.",
+      },
+      409,
+    );
+  }
+
+  if (plan === "FREE" && monthlyCount >= 20) {
+    return jsonResponse(
+      {
+        error:
+          "This store has reached its monthly sample request limit. Please contact the merchant.",
+      },
+      429,
+    );
+  }
+
+  const existingCustomerRequests = await db.sampleRequest.count({
+    where: {
+      shop,
+      productId,
+      customerEmail,
+      status: { not: "Rejected" },
+    },
+  });
+
+  if (existingCustomerRequests >= productConfig.customerRequestLimit) {
+    return jsonResponse(
+      { error: "You have reached the sample request limit for this product." },
+      400,
     );
   }
 
@@ -121,21 +187,35 @@ export const action = async ({ request }: ActionFunctionArgs) => {
     );
   }
 
-  const created = await db.sampleRequest.create({
-    data: {
-      shop,
-      productId,
-      productTitle,
-      variantTitle,
-      quantity,
-      customerName,
-      customerEmail,
-      customerPhone,
-      shippingAddress,
-      customerMessage,
-      status: "Pending",
-    },
-  });
+  const [created] = await db.$transaction([
+    db.sampleRequest.create({
+      data: {
+        shop,
+        productId,
+        productTitle,
+        variantTitle,
+        quantity,
+        customerName,
+        customerEmail,
+        customerPhone,
+        shippingAddress,
+        customerMessage,
+        status: "Pending",
+      },
+    }),
+    db.productSampleConfig.update({
+      where: { shop_productId: { shop, productId } },
+      data: { availableSampleStock: { decrement: quantity } },
+    }),
+  ]);
+
+  if (shopSettings?.notifyNewRequest) {
+    await sendSampleNotificationEmail({
+      to: customerEmail,
+      subject: `Sample Request Received: ${productTitle}`,
+      text: `Hi ${customerName}, your sample request for ${productTitle} (${variantTitle}, Qty: ${quantity}) has been received and is pending merchant review.`,
+    });
+  }
 
   return jsonResponse({ ok: true, id: created.id }, 201);
 };
