@@ -278,6 +278,28 @@ export default function ProductsPage() {
         </div>
       </section>
 
+      {isSaving && (
+        <div className="sf-demo-banner" role="status">
+          Saving product sample settings...
+        </div>
+      )}
+
+      {!isSaving && fetcher.data?.ok && (
+        <div className="sf-save-banner" role="status">
+          Product sample setting saved to database.
+        </div>
+      )}
+
+      {!isSaving && fetcher.data && !fetcher.data.ok && fetcher.data.error && (
+        <div
+          className="sf-demo-banner"
+          role="alert"
+          style={{ borderLeftColor: "#b42318", color: "#b42318" }}
+        >
+          {fetcher.data.error}
+        </div>
+      )}
+
       <section className="sf-card" aria-label="Products list">
         <div className="sf-controls">
           <div className="sf-search-wrap">
@@ -407,13 +429,29 @@ export default function ProductsPage() {
                       </div>
                     </td>
                     <td>
-                      <button
-                        type="button"
-                        className="sf-btn-secondary"
-                        onClick={() => openProductDrawer(product)}
-                      >
-                        Configure
-                      </button>
+                      <div style={{ display: "flex", gap: "8px" }}>
+                        <button
+                          type="button"
+                          className={
+                            product.sampleEnabled
+                              ? "sf-btn-secondary"
+                              : "sf-btn-primary"
+                          }
+                          disabled={isSaving}
+                          onClick={() => handleToggleProduct(product)}
+                        >
+                          {product.sampleEnabled
+                            ? "Disable Sample"
+                            : "Enable Sample"}
+                        </button>
+                        <button
+                          type="button"
+                          className="sf-btn-secondary"
+                          onClick={() => openProductDrawer(product)}
+                        >
+                          Configure
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}
