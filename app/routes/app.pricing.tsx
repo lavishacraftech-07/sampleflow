@@ -45,7 +45,6 @@ const PLANS: Array<{
       "Email notifications",
       "Customizable request forms",
       "Customer sample request limits",
-      "Basic analytics",
     ],
   },
   {
@@ -56,10 +55,7 @@ const PLANS: Array<{
     features: [
       "Everything in Pro",
       "Advanced sample stock management",
-      "Advanced analytics",
-      "Custom notification templates",
       "Advanced request controls",
-      "Priority support",
     ],
   },
 ];
